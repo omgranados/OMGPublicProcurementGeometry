@@ -1,0 +1,71 @@
+import networkx as nx
+import pandas as pd
+import random
+
+
+def build_networkx(U, V, edges):
+    
+    B = nx.Graph()
+    B.add_nodes_from(U, bipartite=0)
+    B.add_nodes_from(V, bipartite=1)
+    B.add_edges_from(edges)
+    return B
+
+
+def iMBEA(G, U, V):
+    
+    maximal_bicliques = []
+
+    def is_maximal(Uset, Vset):
+        # Verificación
+        for u in U:
+            if u not in Uset and all(G.has_edge(u, v) for v in Vset):
+                return False
+        for v in V:
+            if v not in Vset and all(G.has_edge(u, v) for u in Uset):
+                return False
+        return True
+
+    # Expansión incremental
+    for u in U:
+        neighbors = set(G.neighbors(u))
+        Uset = {u}
+        Vset = neighbors.copy()
+
+        for u2 in U:
+            if u2 != u and neighbors.issubset(set(G.neighbors(u2))):
+                Uset.add(u2)
+
+        if is_maximal(Uset, Vset):
+            maximal_bicliques.append((frozenset(Uset), frozenset(Vset)))
+
+    # Eliminar duplicados
+    unique_bicliques = []
+    seen = set()
+    for Uset, Vset in maximal_bicliques:
+        key = (tuple(sorted(Uset)), tuple(sorted(Vset)))
+        if key not in seen:
+            seen.add(key)
+            unique_bicliques.append((Uset, Vset))
+
+    return unique_bicliques
+
+
+if __name__ == "__main__":
+    
+    df = pd.read_csv("n_cd_bipartite_graph_edgelistNW.csv")
+    left = sorted(df["entidad"].unique())
+    right = sorted(df["proveedor"].unique())
+    edges = list(df.itertuples(index=False, name=None))
+
+   
+    G = build_networkx(left, right, edges)
+
+   
+    bicliques = iMBEA(G, left, right)
+
+    
+    print(f"🔎 Se encontraron {len(bicliques)} bicliques maximales con iMBEA")
+
+    for i, (Uset, Vset) in enumerate(bicliques[:5], start=1):
+        print(f"Biclique {i}: |U|={len(Uset)}, |V|={len(Vset)}")
